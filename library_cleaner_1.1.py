@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     import pandas as pd
 
 DEFAULT_OUTPUT = "Master Library.xlsx"
-SUPPORTED_SUFFIXES = {".csv", ".xlsx", ".xls", ".xlsm", ".ods"}
+SUPPORTED_SUFFIXES = {".csv", ".xlsx", ".xls", ".xlsm", ".xlsb", ".ods"}
 LOG_FILENAME = "LibraryCleaner.log"
 HOLDING_FOLDER = "Holding"
 COLUMN_WIDTHS_INCHES = {
@@ -104,7 +104,7 @@ def import_pandas():
         import pandas as pd
     except ModuleNotFoundError as exc:
         raise RuntimeError(
-            "Missing dependency: pandas. Install with: pip install pandas openpyxl odfpy xlrd"
+            "Missing dependency: pandas. Install with: pip install pandas openpyxl odfpy xlrd pyxlsb"
         ) from exc
     return pd
 
@@ -141,6 +141,7 @@ def discover_input_files(output_path: Path) -> list[Path]:
         if p.is_file()
         and p.suffix.lower() in SUPPORTED_SUFFIXES
         and not same_path_or_name(p, output_path)
+        and p.name.casefold() != "master library.tmp.xlsx"
         and not p.name.startswith("~$")
     ]
 
@@ -150,12 +151,12 @@ def read_table(path: Path, pd):
     if suffix == ".csv":
         df = pd.read_csv(path)
         return maybe_reheader_table(df, pd)
-    if suffix in {".xlsx", ".xls", ".xlsm", ".ods"}:
-        engine = {"ods": "odf", "xls": "xlrd", "xlsx": "openpyxl", "xlsm": "openpyxl"}.get(suffix[1:])
+    if suffix in {".xlsx", ".xls", ".xlsm", ".xlsb", ".ods"}:
+        engine = {"ods": "odf", "xls": "xlrd", "xlsx": "openpyxl", "xlsm": "openpyxl", "xlsb": "pyxlsb"}.get(suffix[1:])
         try:
             raw = pd.read_excel(path, header=None, engine=engine)
         except ImportError as exc:
-            dependency = {"xls": "xlrd", "ods": "odfpy", "xlsx": "openpyxl", "xlsm": "openpyxl"}.get(suffix[1:], "the required Excel reader")
+            dependency = {"xls": "xlrd", "ods": "odfpy", "xlsx": "openpyxl", "xlsm": "openpyxl", "xlsb": "pyxlsb"}.get(suffix[1:], "the required Excel reader")
             raise RuntimeError(f"Cannot read {path.name}; install dependency: pip install {dependency}") from exc
         return reheader_from_best_row(raw, pd)
     raise ValueError(f"Unsupported file type: {path}")
